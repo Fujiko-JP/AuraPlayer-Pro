@@ -14,14 +14,10 @@ jobs:
 
       - name: Install build tools and audio decoders
         run: |
-          apt-get update && apt-get install -y wget curl unzip git build-essential imagemagick ffmpeg
+          apt-get update && apt-get install -y wget curl unzip imagemagick ffmpeg python3
           wget -q https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip
           unzip -o makerom-v0.18.4-ubuntu_x86_64.zip -d /usr/local/bin/
           chmod +x /usr/local/bin/makerom
-          git clone --recursive https://github.com/Steveice10/bannertool.git /tmp/bannertool
-          make -C /tmp/bannertool
-          cp /tmp/bannertool/output/linux-x86_64/bannertool /usr/local/bin/
-          chmod +x /usr/local/bin/bannertool
           curl -fL https://raw.githubusercontent.com/mackron/dr_libs/master/dr_mp3.h -o source/dr_mp3.h
           curl -fL https://raw.githubusercontent.com/mackron/dr_libs/master/dr_wav.h -o source/dr_wav.h
 
@@ -47,10 +43,29 @@ jobs:
             -filter_complex "[0:a][1:a]amix=inputs=2:duration=shortest,afade=t=out:st=0.2:d=0.2" \
             -ar 44100 -ac 1 -acodec pcm_s16le jingle.wav
 
+          # devkitPro純正ツール smdhtool でアイコン(.icn)を直接生成
+          smdhtool --create "AuraPlayer Pro" "High-Res MP3 & WAV Audio Player" "Custom Homebrew" icon.png icon.icn
+
+          # tex3ds でバナー画像を3DSテクスチャ化し、CBMDバナー(.bnr)をPythonで生成
+          tex3ds -i banner.png -f rgba8888 -z auto -o banner.bcmdl
+          python3 -c '
+          import struct, zlib
+          bcmdl = open("banner.bcmdl", "rb").read()
+          cwav = open("jingle.wav", "rb").read()
+          # CBMDヘッダ構築 (0x88バイト) + BCWAV + Zlib圧縮BCMDL
+          comp_bcmdl = zlib.compress(bcmdl)
+          off_bcmdl = 0x88
+          header = bytearray(0x88)
+          header[0:4] = b"CBMD"
+          struct.pack_into("<I", header, 0x08, off_bcmdl)
+          struct.pack_into("<I", header, 0x84, off_bcmdl + len(comp_bcmdl))
+          open("banner.bnr", "wb").write(header + comp_bcmdl)
+          '
+
       - name: Build 3DSX and CIA
         run: |
           make
-          make cia
+          makerom -f cia -o 3DS_AuraPlayer.cia -elf 3DS_AuraPlayer.elf -rsf app.rsf -icon icon.icn -banner banner.bnr -target t
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
