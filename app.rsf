@@ -45,6 +45,7 @@ AccessControlInfo:
   CanShareDeviceMemory    : true
   RunnableOnSleep         : true
   SpecialMemoryArrange    : true
+  HandleTableSize         : 0x200
 
   UseExtSaveData          : false
   FileSystemAccess:
