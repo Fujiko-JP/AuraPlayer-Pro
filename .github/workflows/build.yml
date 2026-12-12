@@ -14,8 +14,14 @@ jobs:
 
       - name: Install build tools and audio decoders
         run: |
-          dkp-pacman -Syu --noconfirm 3ds-bannertool 3ds-makerom
-          apt-get update && apt-get install -y curl imagemagick ffmpeg
+          apt-get update && apt-get install -y wget curl unzip git build-essential imagemagick ffmpeg
+          wget -q https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip
+          unzip -o makerom-v0.18.4-ubuntu_x86_64.zip -d /usr/local/bin/
+          chmod +x /usr/local/bin/makerom
+          git clone --recursive https://github.com/Steveice10/bannertool.git /tmp/bannertool
+          make -C /tmp/bannertool
+          cp /tmp/bannertool/output/linux-x86_64/bannertool /usr/local/bin/
+          chmod +x /usr/local/bin/bannertool
           curl -fL https://raw.githubusercontent.com/mackron/dr_libs/master/dr_mp3.h -o source/dr_mp3.h
           curl -fL https://raw.githubusercontent.com/mackron/dr_libs/master/dr_wav.h -o source/dr_wav.h
 
