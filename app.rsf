@@ -156,19 +156,6 @@ AccessControlInfo:
 
   InterruptNumbers:
 
-  KernelFlags:
-    AllowDebug: false
-    EnableForceDebug: false
-    AllowNonAlphanum: true
-    SharedPageWriting: true
-    PrivilegePriority: false
-    AllowMainArgs: true
-    SharedDeviceMemory: true
-    RunnableOnSleep: true
-    SpecialMemoryArrange: true
-    MemoryType: Application
-    CoreVersion: 2
-
 SystemControlInfo:
   SaveDataSize: 0KB
   RemasterVersion: 0
