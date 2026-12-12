@@ -21,12 +21,12 @@
 #define DR_WAV_IMPLEMENTATION
 #include "dr_wav.h"
 
-#define MAX_TRACKS      256
-#define SAMPLES_PER_BUF 4096
+#define MAX_TRACKS      128
+#define SAMPLES_PER_BUF 2048
 #define NUM_BARS        32
 #define PORT            8080
 #define SOC_ALIGN       0x1000
-#define SOC_BUFFERSIZE  0x100000
+#define SOC_BUFFERSIZE  0x40000
 
 typedef enum {
     FMT_NONE = 0,
@@ -95,7 +95,6 @@ static Theme themes[4] = {
     {"SUNSET GOLD",  0xFF1A110B, 0xFF261910, 0xFF362417, 0xFF47301F, 0xFF0099FF, 0x550099FF, 0xFFFFFFFF, 0xFFD9C2B0}
 };
 
-// 1フレーム内でバッファを壊さない安全なテキスト描画
 void draw_text(const char *str, float x, float y, float scale, u32 color, bool center, float max_w) {
     if (!g_dynamicBuf || !str || str[0] == '\0') return;
     C2D_Text txt;
@@ -363,10 +362,10 @@ void poll_wifi_server() {
     int cfd = accept(server_fd, (struct sockaddr*)&caddr, &clen);
     if (cfd < 0) return;
 
-    char *buf = (char*)malloc(16384);
+    char *buf = (char*)malloc(8192);
     if (!buf) { close(cfd); return; }
 
-    int r = recv(cfd, buf, 16383, 0);
+    int r = recv(cfd, buf, 8191, 0);
     if (r > 0) {
         buf[r] = '\0';
         if (strncmp(buf, "GET ", 4) == 0) {
@@ -406,7 +405,7 @@ void poll_wifi_server() {
                         fwrite(bs, 1, eb - bs, fp);
                     } else {
                         fwrite(bs, 1, ilen, fp);
-                        while ((r = recv(cfd, buf, 16384, 0)) > 0) {
+                        while ((r = recv(cfd, buf, 8192, 0)) > 0) {
                             eb = memmem_custom(buf, r, boundary, strlen(boundary));
                             if (eb) {
                                 fwrite(buf, 1, eb - buf, fp);
@@ -437,7 +436,7 @@ void show_splash_screen(C3D_RenderTarget *top, C3D_RenderTarget *bot) {
         u32 accent = (alpha << 24) | 0x00FFE500;
         u32 white  = (alpha << 24) | 0x00FFFFFF;
 
-        C2D_TextBufClear(g_dynamicBuf);
+        if (g_dynamicBuf) C2D_TextBufClear(g_dynamicBuf);
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_TargetClear(top, 0xFF120C07);
         C2D_SceneBegin(top);
@@ -456,17 +455,8 @@ void show_splash_screen(C3D_RenderTarget *top, C3D_RenderTarget *bot) {
 
 int main(int argc, char **argv) {
     gfxInitDefault();
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
-    C2D_Prepare();
 
-    C3D_RenderTarget *top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
-    C3D_RenderTarget *bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-
-    g_dynamicBuf = C2D_TextBufNew(16384);
-
-    show_splash_screen(top, bot);
-
+    // 先にDSPとリニアバッファを安全に確保
     if (R_SUCCEEDED(ndspInit())) {
         audioBuffer = (s16*)linearAlloc(SAMPLES_PER_BUF * 2 * sizeof(s16) * 2);
         if (audioBuffer) {
@@ -474,6 +464,17 @@ int main(int argc, char **argv) {
         }
     }
 
+    // 省メモリ設定でGPUとテキストバッファを初期化
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(512);
+    C2D_Prepare();
+
+    C3D_RenderTarget *top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    C3D_RenderTarget *bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
+
+    g_dynamicBuf = C2D_TextBufNew(2048);
+
+    show_splash_screen(top, bot);
     scan_music_folder();
 
     while (aptMainLoop()) {
@@ -557,8 +558,7 @@ int main(int argc, char **argv) {
 
         Theme th = themes[theme_idx];
 
-        // フレームの最初に1回だけテキストバッファをクリア
-        C2D_TextBufClear(g_dynamicBuf);
+        if (g_dynamicBuf) C2D_TextBufClear(g_dynamicBuf);
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_TargetClear(top, th.bg_top);
