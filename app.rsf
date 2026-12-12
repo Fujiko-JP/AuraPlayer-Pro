@@ -1,12 +1,12 @@
 BasicInfo:
-  Title                   : "AuraPlayer Pro"
-  CompanyCode             : "00"
-  ProductCode             : "CTR-P-AURA"
+  Title                   : AuraPlayerPro
+  CompanyCode             : 00
+  ProductCode             : CTR-H-AURA
   ContentType             : Application
   Logo                    : Homebrew
 
 TitleInfo:
-  UniqueId                : 0x0F9825
+  UniqueId                : 0xf9825
   Category                : Application
 
 Option:
@@ -16,27 +16,42 @@ Option:
   EnableCrypt             : false
   MediaFootPadding        : false
 
-SystemControlInfo:
-  SaveDataSize            : 0KB
-  RemasterVersion         : 0
-  StackSize               : 0x80000
-  JumpId                  : 0x000400000F982500
-
 AccessControlInfo:
-  CoreVersion             : 2
-  DescVersion             : 2
-  ReleaseKernelMajor      : "02"
-  ReleaseKernelMinor      : "33"
-  UseExtSaveData          : false
   ExtSaveDataId           : 0x00000000
   SystemSaveDataId1       : 0x00000000
   SystemSaveDataId2       : 0x00000000
-  OtherUserSaveDataId1    : 0x00000000
-  OtherUserSaveDataId2    : 0x00000000
-  OtherUserSaveDataId3    : 0x00000000
+  OtherUserSaveDataId1    : 0x00000
+  OtherUserSaveDataId2    : 0x00000
+  OtherUserSaveDataId3    : 0x00000
   UseOtherVariationSaveData : false
+
+  CoreVersion             : 2
+  DescVersion             : 2
+  ReleaseKernelMajor      : 02
+  ReleaseKernelMinor      : 33
+
+  MemoryType              : Application
+  SystemMode              : 64MB
+  IdealProcessor          : 0
+  AffinityMask            : 1
+  Priority                : 16
+  MaxCpu                  : 0x9E
+  DisableDebug            : false
+  EnableForceDebug        : false
+  CanWriteSharedPage      : true
+  CanUsePrivilegedPriority: false
+  CanUseNonAlphabetAndNumber: true
+  PermitMainFunctionArgument: true
+  CanShareDeviceMemory    : true
+  RunnableOnSleep         : true
+  SpecialMemoryArrange    : true
+
+  UseExtSaveData          : false
   FileSystemAccess:
    - DirectSdmc
+   - CtrNandRo
+   - CtrNandRw
+
   IoAccessControl:
    - FsMountNand
    - FsMountNandRoWrite
@@ -46,23 +61,47 @@ AccessControlInfo:
    - UseSdif3
    - CreateSeed
    - UseCardSpi
-  MemoryType              : Application
-  SystemMode              : 64MB
-  IdealProcessor          : 0
-  AffinityMask            : 1
-  Priority                : 16
-  MaxCpu                  : 0x9E
-  DisableDebug            : false
-  EnableForceDebug        : false
-  CanWriteSharedPage      : false
-  CanUsePrivilegedPriority: false
-  CanUseNonAlphabetAndNumber: true
-  PermitMainFunctionArgument: true
-  CanShareDeviceMemory    : true
-  RunnableOnSleep         : true
-  SpecialMemoryArrange    : true
-  ResourceLimitCategory   : APPLICATION
-  HandleTableSize         : 0x200
+
+  Arm9AccessControl:
+   - MountNand
+   - MountNandRoWrite
+   - MountTwln
+   - MountWnand
+   - MountCardSpi
+   - UseSdif3
+   - CreateSeed
+   - UseCardSpi
+
+  ServiceAccessControl:
+   - APT:U
+   - ac:u
+   - am:net
+   - boss:U
+   - cam:u
+   - cecd:u
+   - cfg:u
+   - dlp:FKCL
+   - dlp:SRVR
+   - dsp::DSP
+   - frd:u
+   - fs:USER
+   - gsp::Gpu
+   - gsp::Lcd
+   - hid:USER
+   - http:C
+   - ir:u
+   - mic:u
+   - ndm:u
+   - news:u
+   - nfc:u
+   - nim:aoc
+   - nwm::UDS
+   - ptm:u
+   - pxi:dev
+   - soc:U
+   - ssl:C
+   - y2r:u
+
   SystemCallAccess:
     ArbitrateAddress: 34
     Break: 60
@@ -82,9 +121,11 @@ AccessControlInfo:
     DuplicateHandle: 39
     ExitProcess: 3
     ExitThread: 9
+    FlushDataCache: 84
+    FlushEntireDataCache: 83
+    FlushProcessDataCache: 85
     GetCurrentProcessorNumber: 17
     GetHandleInfo: 41
-    GetMemoryInfo: 42
     GetProcessId: 53
     GetProcessIdOfThread: 54
     GetProcessIdealProcessor: 6
@@ -95,10 +136,15 @@ AccessControlInfo:
     GetSystemInfo: 42
     GetSystemTick: 40
     GetThreadContext: 59
+    GetThreadId: 55
     GetThreadIdealProcessor: 15
     GetThreadInfo: 44
     GetThreadPriority: 11
+    InvalidateDataCache: 82
+    InvalidateProcessDataCache: 86
     MapMemoryBlock: 31
+    OpenProcess: 51
+    OpenThread: 52
     OutputDebugString: 61
     QueryMemory: 2
     ReleaseMutex: 20
@@ -112,36 +158,29 @@ AccessControlInfo:
     SetTimer: 27
     SignalEvent: 24
     SleepThread: 10
+    StoreDataCache: 80
+    StoreProcessDataCache: 81
     UnmapMemoryBlock: 32
     WaitSynchronization1: 36
     WaitSynchronizationN: 37
-  ServiceAccessControl:
-   - APT:U
-   - ac:u
-   - am:net
-   - boss:U
-   - cam:u
-   - cecd:u
-   - cfg:u
-   - dlp:FKCL
-   - dlp:SRVR
-   - dsp::DSP
-   - frd:u
-   - fs:USER
-   - gsp::Gpu
-   - hid:USER
-   - http:C
-   - ir:USER
-   - ir:rst
-   - mic:u
-   - ndm:u
-   - news:u
-   - nfc:u
-   - nim:aoc
-   - nwm::UDS
-   - ptm:u
-   - ptm:sysm
-   - pxi:dev
-   - soc:U
-   - ssl:C
-   - y2r:u
+
+  InterruptNumbers:
+
+  KernelFlags:
+    AllowDebug: false
+    EnableForceDebug: false
+    AllowNonAlphanum: true
+    SharedPageWriting: true
+    PrivilegePriority: false
+    AllowMainArgs: true
+    SharedDeviceMemory: true
+    RunnableOnSleep: true
+    SpecialMemoryArrange: true
+    MemoryType: Application
+    CoreVersion: 2
+
+SystemControlInfo:
+  SaveDataSize: 0KB
+  RemasterVersion: 0
+  StackSize: 0x00040000
+  JumpId: 0x000400000f982500L
