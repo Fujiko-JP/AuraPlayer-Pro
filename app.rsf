@@ -62,16 +62,6 @@ AccessControlInfo:
    - CreateSeed
    - UseCardSpi
 
-  Arm9AccessControl:
-   - MountNand
-   - MountNandRoWrite
-   - MountTwln
-   - MountWnand
-   - MountCardSpi
-   - UseSdif3
-   - CreateSeed
-   - UseCardSpi
-
   ServiceAccessControl:
    - APT:U
    - ac:u
