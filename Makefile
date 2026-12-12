@@ -13,18 +13,11 @@ LD := arm-none-eabi-gcc
 CFILES := $(wildcard $(SOURCES)/*.c)
 OFILES := $(notdir $(CFILES:.c=.o))
 
-.PHONY: all cia clean assets
+.PHONY: all clean
 
 all: $(TARGET).3dsx
 
-assets:
-> bannertool makesmdh -s "AuraPlayer Pro" -l "High-Res MP3 & WAV Audio Player" -p "Custom Homebrew" -i icon.png -o icon.icn
-> bannertool makebanner -i banner.png -a jingle.wav -o banner.bnr
-
-cia: $(TARGET).elf assets
-> makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf app.rsf -icon icon.icn -banner banner.bnr -target t
-
-$(TARGET).3dsx: $(TARGET).elf assets
+$(TARGET).3dsx: $(TARGET).elf
 > 3dsxtool $< $@ --smdh=icon.icn
 
 $(TARGET).elf: $(OFILES)
@@ -34,4 +27,4 @@ $(TARGET).elf: $(OFILES)
 > $(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-> rm -f *.o *.elf *.3dsx *.cia *.map *.icn *.bnr
+> rm -f *.o *.elf *.3dsx *.cia *.map *.icn
