@@ -52,7 +52,6 @@ static bool is_repeat = true;
 static bool wifi_mode = false;
 static int theme_idx = 0;
 
-static C2D_Font sys_font = NULL;
 static C2D_TextBuf g_dynamicBuf = NULL;
 
 static ndspWaveBuf waveBuf[2];
@@ -73,9 +72,9 @@ static float bar_peaks[NUM_BARS] = {0};
 
 static int server_fd = -1;
 static u32 *SOC_buffer = NULL;
-static char ip_str[48] = "未接続";
-static char wifi_status_msg[80] = "スマホと同じWi-Fiに接続してください";
-static char status_banner[80] = "曲をタップまたはAボタンで再生";
+static char ip_str[48] = "Not Connected";
+static char wifi_status_msg[80] = "Open URL on your phone browser";
+static char status_banner[80] = "Tap a track or press A to play";
 
 typedef struct {
     const char *name;
@@ -96,15 +95,11 @@ static Theme themes[4] = {
     {"SUNSET GOLD",  0xFF1A110B, 0xFF261910, 0xFF362417, 0xFF47301F, 0xFF0099FF, 0x550099FF, 0xFFFFFFFF, 0xFFD9C2B0}
 };
 
+// 1フレーム内でバッファを壊さない安全なテキスト描画
 void draw_text(const char *str, float x, float y, float scale, u32 color, bool center, float max_w) {
     if (!g_dynamicBuf || !str || str[0] == '\0') return;
-    C2D_TextBufClear(g_dynamicBuf);
     C2D_Text txt;
-    if (sys_font) {
-        C2D_TextFontParse(&txt, sys_font, g_dynamicBuf, str);
-    } else {
-        C2D_TextParse(&txt, g_dynamicBuf, str);
-    }
+    C2D_TextParse(&txt, g_dynamicBuf, str);
     C2D_TextOptimize(&txt);
 
     float w = 0, h = 0;
@@ -189,7 +184,7 @@ void play_track(int idx) {
     if (tr->format == FMT_MP3) {
         memset(&mp3_dec, 0, sizeof(mp3_dec));
         if (!drmp3_init_file(&mp3_dec, tr->filepath, NULL)) {
-            snprintf(status_banner, sizeof(status_banner), "MP3読込エラー: %s", tr->filename);
+            snprintf(status_banner, sizeof(status_banner), "MP3 Load Error: %s", tr->filename);
             return;
         }
         cur_sample_rate = mp3_dec.sampleRate > 0 ? mp3_dec.sampleRate : 44100;
@@ -200,7 +195,7 @@ void play_track(int idx) {
     } else if (tr->format == FMT_WAV) {
         memset(&wav_dec, 0, sizeof(wav_dec));
         if (!drwav_init_file(&wav_dec, tr->filepath, NULL)) {
-            snprintf(status_banner, sizeof(status_banner), "WAV読込エラー: %s", tr->filename);
+            snprintf(status_banner, sizeof(status_banner), "WAV Load Error: %s", tr->filename);
             return;
         }
         cur_sample_rate = wav_dec.sampleRate > 0 ? wav_dec.sampleRate : 44100;
@@ -346,11 +341,11 @@ void toggle_wifi_server() {
             listen(server_fd, 4);
             fcntl(server_fd, F_SETFL, fcntl(server_fd, F_GETFL, 0) | O_NONBLOCK);
             snprintf(ip_str, sizeof(ip_str), "http://%s:%d", inet_ntoa(addr.sin_addr), PORT);
-            snprintf(wifi_status_msg, sizeof(wifi_status_msg), "スマホのブラウザで上記URLを開いてください");
+            snprintf(wifi_status_msg, sizeof(wifi_status_msg), "Open URL on your phone browser");
             wifi_mode = true;
         } else {
             if (SOC_buffer) { free(SOC_buffer); SOC_buffer = NULL; }
-            snprintf(wifi_status_msg, sizeof(wifi_status_msg), "Wi-Fi初期化失敗: 無線スイッチを確認");
+            snprintf(wifi_status_msg, sizeof(wifi_status_msg), "Wi-Fi Init Failed: Check wireless switch");
         }
     } else {
         if (server_fd >= 0) { close(server_fd); server_fd = -1; }
@@ -422,7 +417,7 @@ void poll_wifi_server() {
                     }
                 }
                 fclose(fp);
-                snprintf(wifi_status_msg, sizeof(wifi_status_msg), "受信完了: %s", filename);
+                snprintf(wifi_status_msg, sizeof(wifi_status_msg), "Received: %s", filename);
             }
             send(cfd, WIFI_DONE, strlen(WIFI_DONE), 0);
             scan_music_folder();
@@ -433,15 +428,16 @@ void poll_wifi_server() {
 }
 
 void show_splash_screen(C3D_RenderTarget *top, C3D_RenderTarget *bot) {
-    for (int f = 0; f < 45 && aptMainLoop(); f++) {
+    for (int f = 0; f < 40 && aptMainLoop(); f++) {
         hidScanInput();
         if (hidKeysDown()) break;
 
-        float alpha_f = (f < 20) ? (f / 20.0f) : 1.0f;
+        float alpha_f = (f < 18) ? (f / 18.0f) : 1.0f;
         u8 alpha = (u8)(alpha_f * 255.0f);
         u32 accent = (alpha << 24) | 0x00FFE500;
         u32 white  = (alpha << 24) | 0x00FFFFFF;
 
+        C2D_TextBufClear(g_dynamicBuf);
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_TargetClear(top, 0xFF120C07);
         C2D_SceneBegin(top);
@@ -467,8 +463,7 @@ int main(int argc, char **argv) {
     C3D_RenderTarget *top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     C3D_RenderTarget *bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 
-    sys_font = C2D_FontLoadSystem(CFG_REGION_JPN);
-    g_dynamicBuf = C2D_TextBufNew(4096);
+    g_dynamicBuf = C2D_TextBufNew(16384);
 
     show_splash_screen(top, bot);
 
@@ -562,6 +557,9 @@ int main(int argc, char **argv) {
 
         Theme th = themes[theme_idx];
 
+        // フレームの最初に1回だけテキストバッファをクリア
+        C2D_TextBufClear(g_dynamicBuf);
+
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_TargetClear(top, th.bg_top);
         C2D_SceneBegin(top);
@@ -602,8 +600,8 @@ int main(int argc, char **argv) {
         draw_panel(12, 146, 376, 86, th.card_alt, 0);
 
         if (!dsp_ready) {
-            draw_text("エラー: DSPファームウェア未検出", 0, 160, 0.54f, 0xFF4444FF, true, 400);
-            draw_text("Rosalinaメニュー(L+下+SELECT)で「Dump DSP firmware」を実行", 18, 188, 0.40f, th.text_main, false, 364);
+            draw_text("ERROR: DSP Firmware Missing", 0, 160, 0.54f, 0xFF4444FF, true, 400);
+            draw_text("Open Rosalina (L+Down+Select) -> Dump DSP firmware", 18, 188, 0.40f, th.text_main, false, 364);
         } else if (wifi_mode) {
             draw_text("WI-FI DROP SERVER ACTIVE", 0, 152, 0.46f, th.accent, true, 400);
             draw_text(ip_str, 0, 172, 0.68f, 0xFFFFFFFF, true, 400);
@@ -634,8 +632,8 @@ int main(int argc, char **argv) {
                 C2D_DrawRectSolid(24, 208, 0.25f, 352.0f * ratio, 8, th.accent);
             }
         } else {
-            draw_text("SDカードの /music/ に音楽ファイルがありません", 0, 160, 0.52f, th.text_main, true, 400);
-            draw_text("下画面右上の [WIFI] をタップしてスマホからMP3/WAVを送れます", 18, 188, 0.42f, th.accent, true, 364);
+            draw_text("No music files in sdmc:/music/", 0, 160, 0.52f, th.text_main, true, 400);
+            draw_text("Tap [WIFI] on bottom screen to upload MP3/WAV from phone", 18, 188, 0.42f, th.accent, true, 364);
         }
 
         C2D_TargetClear(bot, th.bg_bot);
@@ -670,10 +668,10 @@ int main(int argc, char **argv) {
         }
 
         draw_panel(286, 36, 28, 54, th.card_alt, th.accent_dim);
-        draw_text("▲", 286, 54, 0.50f, th.text_main, true, 28);
+        draw_text("UP", 286, 56, 0.42f, th.text_main, true, 28);
 
         draw_panel(286, 94, 28, 54, th.card_alt, th.accent_dim);
-        draw_text("▼", 286, 112, 0.50f, th.text_main, true, 28);
+        draw_text("DN", 286, 114, 0.42f, th.text_main, true, 28);
 
         draw_panel(8, 154, 304, 22, th.card, 0);
         C2D_DrawRectSolid(14, 162, 0.2f, 292, 6, 0x33FFFFFF);
@@ -708,7 +706,6 @@ int main(int argc, char **argv) {
     if (audioBuffer) linearFree(audioBuffer);
     if (dsp_ready) ndspExit();
     if (g_dynamicBuf) C2D_TextBufDelete(g_dynamicBuf);
-    if (sys_font) C2D_FontFree(sys_font);
     C2D_Fini();
     C3D_Fini();
     gfxExit();
